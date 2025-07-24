@@ -50,6 +50,9 @@ fn instantiate (
     bundle_path: []const u8,
     features: lv2.Features
 ) anyerror!void {
+    _ = bundle_path;
+    _ = descriptor;
+    _ = rate;
     handle.map = features.query(lv2.URIDMap).?;
 
     handle.uris.map(handle.map);
@@ -67,6 +70,7 @@ const MidiNoteEvent = extern struct {
 };
 
 fn run(handle: *Fifths.Handle, samples: u32) void {
+    _ = samples;
     const out_size = handle.out.atom.size;
     handle.out.clear();
     handle.out.atom.kind = handle.in.atom.kind;
@@ -76,7 +80,7 @@ fn run(handle: *Fifths.Handle, samples: u32) void {
         if (event.body.kind == handle.uris.midi_event) {
             _ = handle.out.appendEvent(out_size, event) catch @panic("Error appending!");
 
-            var data = event.getDataAs(*MidiNoteData);
+            const data = event.getDataAs(*MidiNoteData);
             var fifth = std.mem.zeroes(MidiNoteEvent);
 
             fifth.event.time.frames = event.time.frames;

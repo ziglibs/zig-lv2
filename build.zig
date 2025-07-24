@@ -1,6 +1,8 @@
 const std = @import("std");
 
 const examples = &[_][]const u8{"amp", "fifths", "params"};
+//const examples = &[_][]const u8{"amp", "fifths"};
+//const examples = &[_][]const u8{"amp"};
 
 pub fn build(b: *std.Build) !void {
     const target = b.standardTargetOptions(.{});
@@ -13,16 +15,21 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize,
     });
 
+    //const ext_lv2 = b.dependency("ext_lv2", .{});
+    lib_mod.addCSourceFile(.{
+        .file = b.path("ext_lv2/atom_util.c")
+    });
+
     // Library
     const lib = b.addLibrary(.{
         .linkage = .static,
         .name = "lv2",
         .root_module = lib_mod,
     });
-
     // Link lv2 library
     lib.linkLibC();
     lib.addIncludePath(b.path("lv2"));
+    lib.addIncludePath(b.path("ext_lv2"));
 
     // Unit tests for library
     const lib_unit_tests = b.addTest(.{
@@ -40,7 +47,18 @@ pub fn build(b: *std.Build) !void {
     const examples_step = b.step("examples", "Build examples");
     inline for (examples) |example| {
         const source = b.path("examples/" ++ example ++ "/" ++ example ++ ".ttl");
-        const dest = example ++ ".lv2/mainfest.ttl";
+        const dest = example ++ ".lv2/manifest.ttl";
+
         examples_step.dependOn(&b.addInstallFileWithDir(source, .prefix, dest).step);
+
+        const dll = b.addSharedLibrary(.{
+            .name = example,
+            .root_source_file = b.path("examples/" ++ example ++ "/" ++ example ++ ".zig"),
+            .target = target,
+            .optimize = optimize,
+            .version = .{ .major = 0, .minor = 0, .patch = 2 },
+        });
+        dll.root_module.addImport("lv2", lib_mod);
+        b.installArtifact(dll);
     }
 }

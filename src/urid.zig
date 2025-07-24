@@ -2,17 +2,17 @@ const c = @import("c.zig");
 
 pub const URID = u32;
 
-pub const MapHandle = ?*c_void;
-pub const UnmapHandle = ?*c_void;
+pub const MapHandle = ?*anyopaque;
+pub const UnmapHandle = ?*anyopaque;
 
 pub const URIDMap = extern struct {
     const Self = @This();
 
     handle: MapHandle,
-    map_: ?fn (MapHandle, [*c]const u8) callconv(.C) URID,
+    map_: ?*const fn (MapHandle, [*c]const u8) callconv(.C) URID,
 
-    pub fn fromData(data: *c_void) *Self {
-        return @ptrCast(*Self, @alignCast(@alignOf(*Self), data));
+    pub fn fromData(data: *anyopaque) *Self {
+        return @ptrCast(@alignCast(data));
     }
 
     pub fn toURI() []const u8 {
@@ -20,7 +20,7 @@ pub const URIDMap = extern struct {
     }
 
     pub fn map(self: Self, uri: []const u8) u32 {
-        return self.map_.?(self.handle, @ptrCast([*c]const u8, uri));        
+        return self.map_.?(self.handle, @ptrCast(uri));
     }
 };
 
@@ -30,8 +30,8 @@ pub const URIDUnmap = extern struct {
     handle: UnmapHandle,
     unmap_: ?fn (UnmapHandle, URID) callconv(.C) [*c]const u8,
 
-    pub fn fromData(data: *c_void) *Self {
-        return @ptrCast(*Self, @alignCast(@alignOf(*Self), data));
+    pub fn fromData(data: *anyopaque) *Self {
+        return @ptrCast(@alignCast(data));
     }
 
     pub fn toURI() []const u8 {

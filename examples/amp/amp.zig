@@ -22,7 +22,6 @@ fn decibelsToCoeff(g: f32) f32 {
 
 fn run(handle: *Amp.Handle, samples: u32) void {
     const coef = decibelsToCoeff(handle.gain.*);
-    
     var i: usize = 0;
     while (i < samples) : (i += 1) {
         handle.output[i] = handle.input[i] * coef;

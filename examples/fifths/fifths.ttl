@@ -6,7 +6,7 @@
 
 <http://augustera.me/fifths>
   a lv2:Plugin ;
-  lv2:binary <fifths.dll>;
+  lv2:binary <libfifths.so>;
 
   doap:name "Fifths" ;
   doap:license <http://opensource.org/licenses/mit> ;

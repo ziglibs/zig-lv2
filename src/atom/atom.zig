@@ -22,7 +22,7 @@ pub const AtomPropertyBody = extern struct {
     value: Atom,
 
     pub fn init(event: *c.LV2_Atom_Property_Body) *Self {
-        return @ptrCast(*Self, event);
+        return @ptrCast(event);
     }
 };
 
@@ -38,7 +38,7 @@ pub const AtomObject = extern struct {
     body: AtomObjectBody,
 
     pub fn iterator(self: *Self) AtomObjectIterator {
-        return AtomObjectIterator.init(@ptrCast(*c.LV2_Atom_Object, self));
+        return AtomObjectIterator.init(@ptrCast(self));
     }
 
     pub fn query(self: *Self, queries: []AtomObjectQuery) void {
@@ -68,8 +68,8 @@ pub const AtomObjectIterator = struct {
     }
 
     pub fn next(self: *Self) ?*AtomPropertyBody {
-        self.last = if (self.last) |last| c.lv2_atom_object_next(last) else c.lv2_atom_object_begin(&self.object.body);
-        if (c.lv2_atom_object_is_end(&self.object.body, self.object.atom.size, self.last)) return null;
+        self.last = if (self.last) |last| c.ext_lv2_atom_object_next(last) else c.ext_lv2_atom_object_begin(&self.object.body);
+        if (c.ext_lv2_atom_object_is_end(&self.object.body, self.object.atom.size, self.last)) return null;
         return if (self.last) |l| AtomPropertyBody.init(l) else null;
     }
 };
@@ -86,15 +86,15 @@ pub const AtomEvent = extern struct {
     body: Atom,
 
     pub fn init(event: *c.LV2_Atom_Event) *Self {
-        return @ptrCast(*Self, event);
+        return @ptrCast(event);
     }
 
     pub fn getDataAs(self: *Self, comptime T: type) T {
-        return @intToPtr(T, @ptrToInt(self) + @sizeOf(Self));
+        return @ptrFromInt(@intFromPtr(self) + @sizeOf(Self));
     }
 
     pub fn toAtomObject(self: *Self) *AtomObject {
-        return @ptrCast(*AtomObject, &self.body);
+        return @ptrCast(&self.body);
     }
 };
 
@@ -112,20 +112,20 @@ pub const AtomSequence = extern struct {
     body: AtomSequenceBody,
 
     pub fn iterator(self: *Self) AtomSequenceIterator {
-        return AtomSequenceIterator.init(@ptrCast(*c.LV2_Atom_Sequence, self));
+        return AtomSequenceIterator.init(@ptrCast(self));
     }
 
     pub fn clear(self: *Self) void {
-        c.lv2_atom_sequence_clear(@ptrCast(*c.LV2_Atom_Sequence, self));
+        c.ext_lv2_atom_sequence_clear(@ptrCast(self));
     }
 
     pub fn appendEvent(self: *Self, out_size: u32, event: *AtomEvent) !*AtomEvent {
-        var maybe_appended_event = c.lv2_atom_sequence_append_event(@ptrCast(*c.LV2_Atom_Sequence, self), out_size, @ptrCast(*c.LV2_Atom_Event, event));
+        const maybe_appended_event = c.ext_lv2_atom_sequence_append_event(@ptrCast(self), out_size, @ptrCast(event));
         return if (maybe_appended_event) |appended_event| AtomEvent.init(appended_event) else error.AppendError;
     }
 
     pub fn toBuffer(self: *Self) [*c]u8 {
-        return @ptrCast([*c]u8, self);
+        return @ptrCast(self);
     }
 };
 
@@ -143,8 +143,8 @@ pub const AtomSequenceIterator = struct {
     }
 
     pub fn next(self: *Self) ?*AtomEvent {
-        self.last = if (self.last) |last| c.lv2_atom_sequence_next(last) else c.lv2_atom_sequence_begin(&self.seq.body);
-        if (c.lv2_atom_sequence_is_end(&self.seq.body, self.seq.atom.size, self.last)) return null;
+        self.last = if (self.last) |last| c.ext_lv2_atom_sequence_next(last) else c.ext_lv2_atom_sequence_begin(&self.seq.body);
+        if (c.ext_lv2_atom_sequence_is_end(&self.seq.body, self.seq.atom.size, self.last)) return null;
         return if (self.last) |l| AtomEvent.init(l) else null;
     }
 };
