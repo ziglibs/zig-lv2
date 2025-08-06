@@ -7,6 +7,7 @@ pub const URIs = struct {
     atom_sequence: u32,
     atom_urid: u32,
     atom_event_transfer: u32,
+    state_changed: u32,
     midi_event: u32,
     patch_set: u32,
     patch_subject: u32,
@@ -19,6 +20,7 @@ pub const URIs = struct {
         self.atom_sequence = map_.map(lv2.c.LV2_ATOM__Sequence);
         self.atom_urid = map_.map(lv2.c.LV2_ATOM__URID);
         self.atom_event_transfer = map_.map(lv2.c.LV2_ATOM__eventTransfer);
+        self.state_changed = map_.map(lv2.c.LV2_STATE__StateChanged);
         self.midi_event = map_.map(lv2.c.LV2_MIDI__MidiEvent);
         self.patch_set = map_.map(lv2.c.LV2_PATCH__Set);
         self.patch_subject = map_.map(lv2.c.LV2_PATCH__subject);
@@ -27,17 +29,20 @@ pub const URIs = struct {
     }
 };
 
-pub const StateManager = lv2.StateManager(struct {
-    aint:      lv2.AtomInt,
-    along:     lv2.AtomLong,
-    afloat:    lv2.AtomFloat,
-    adouble:   lv2.AtomDouble,
-    abool:     lv2.AtomBool,
-    astring:   lv2.AtomString,
-    apath:     lv2.AtomPath,
-    lfo:       lv2.AtomFloat,
-    spring:    lv2.AtomFloat
-});
+pub const StateManager = lv2.StateManager(
+    struct {
+        aint:      lv2.AtomInt,
+        along:     lv2.AtomLong,
+        afloat:    lv2.AtomFloat,
+        adouble:   lv2.AtomDouble,
+        abool:     lv2.AtomBool,
+        astring:   lv2.AtomString(1024),
+        apath:     lv2.AtomPath(1024),
+        lfo:       lv2.AtomFloat,
+        spring:    lv2.AtomFloat
+    },
+    Params.Handle
+);
 
 pub const Params = lv2.Plugin{
     .uri = "http://augustera.me/params",
@@ -55,7 +60,9 @@ pub const Params = lv2.Plugin{
         uris: URIs,
 
         // State
-        state_manager: StateManager
+        state_manager: StateManager,
+
+        //out_frame : lv2.AtomForgeFrame
     },
 };
 
@@ -76,6 +83,10 @@ fn instantiate (
     bundle_path: []const u8,
     features: lv2.Features
 ) anyerror!void {
+    _ = descriptor;
+    _ = rate;
+    _ = bundle_path;
+
     handle.map = features.query(lv2.URIDMap).?;
     handle.unmap = features.query(lv2.URIDUnmap).?;
     handle.forge.init(handle.map);
@@ -85,63 +96,85 @@ fn instantiate (
 }
 
 fn activate(handle: *Params.Handle) void {
+    _ = handle;
 }
 
 fn deactivate(handle: *Params.Handle) void {
     // debug_file.close();
+    _ = handle;
 }
 
 fn log(comptime f: []const u8, a: anytype) void {
-    var debug_file = std.fs.cwd().createFile("C:/Programming/Zig/zig-lv2/log.b", .{}) catch {std.os.exit(1);};
+    var debug_file = std.fs.cwd().createFile("C:/Programming/Zig/zig-lv2/log.b", .{}) catch {std.process.exit(1);};
     debug_file.writer().print(f, a) catch {};
 }
 
 fn run(handle: *Params.Handle, samples: u32) void {
-    handle.forge.setBuffer(handle.out.toBuffer(), handle.out.atom.size);
-    
-    var out_frame = std.mem.zeroes(lv2.AtomForgeFrame);
-    _ = handle.forge.writeSequenceHead(&out_frame, 0);
+    _ = samples;
 
+    // TODO:
+    // in eg-params, the input event loop handles patch_get events that emit the value of the object and puts them somewhere, as generic values? as setting other properties?
+    // the spring thing emmits patch_set events with its value all the way down
+
+    // handle input events
     var iter = handle.in.iterator();
     while (iter.next()) |event| {
-        @panic("B");
-        // var obj = event.toAtomObject();
-        // if (obj.body.kind == handle.uris.patch_set) {
-        //     var subject: ?*lv2.AtomURID = null;
-        //     var property: ?*lv2.AtomURID = null;
-        //     var value: ?*lv2.Atom = null;
+         var obj = event.toAtomObject();
+         if (obj.body.kind == handle.uris.patch_set) {
+            var subject: ?*lv2.AtomURID = null;
+            var property: ?*lv2.AtomURID = null;
+             var value: ?*lv2.Atom = null;
 
-        //     obj.query(&[_]lv2.AtomObjectQuery{
-        //         .{ .key = handle.uris.patch_subject, .value = @ptrCast(*?*lv2.Atom, &subject) },
-        //         .{ .key = handle.uris.patch_property, .value = @ptrCast(*?*lv2.Atom, &property) },
-        //         .{ .key = handle.uris.patch_value, .value = &value }
-        //     });
+             obj.query(&[_]lv2.AtomObjectQuery{
+                 .{ .key = handle.uris.patch_subject, .value = @ptrCast(&subject) },
+                 .{ .key = handle.uris.patch_property, .value = @ptrCast(&property) },
+                 .{ .key = handle.uris.patch_value, .value = &value }
+             });
 
-        //     handle.state_manager.setParameter(property.?.body, value.?);
-        // }
+             handle.state_manager.setParameter(property.?.body, value.?);
+        } else {
+            std.debug.print("run() TODO: handle event kind {}\n", .{obj.body.kind});
+        }
+    }
+
+    const out_size = handle.out.atom.size;
+    handle.forge.setBuffer(handle.out.toBuffer(), out_size);
+
+    var out_frame : lv2.AtomForgeFrame = std.mem.zeroes(lv2.AtomForgeFrame);
+    _ = handle.forge.writeSequenceHead(&out_frame, 0);
+
+    if ( handle.state_manager.state.spring.body > 0.0 ) {
+
+        if ( handle.state_manager.state.spring.body >= 0.001 ) {
+            handle.state_manager.state.spring.body -= 0.001;
+        } else {
+            handle.state_manager.state.spring.body = 0.0;
+        }
+
+        // spring value patch set event
+
+        _ = handle.forge.writeFrameTime(0);
+        var spring_frame : lv2.AtomForgeFrame = std.mem.zeroes(lv2.AtomForgeFrame);
+        _ = handle.forge.writeObject(&spring_frame, 0, handle.uris.patch_set);
+        _ = handle.forge.writeKey(handle.uris.patch_property);
+        _ = handle.forge.writeAtomURID(handle.state_manager.state_urid_map.spring);
+        _ = handle.forge.writeKey(handle.uris.patch_value);
+        _ = handle.forge.writeAtomFloat(handle.state_manager.state.spring.body);
+        handle.forge.pop(&spring_frame);
     }
 
     handle.forge.pop(&out_frame);
-    // @panic("Empty");
 }
 
-fn extensionData(uri: []const u8) ?*c_void {
+fn extensionData(uri: []const u8) ?*anyopaque {
     if (StateManager.extensionData(uri)) |ext| return ext;
     return null;
 }
 
-pub fn panic(msg: []const u8, error_return_trace: ?*std.builtin.StackTrace) noreturn {
-    var debug_file = std.fs.cwd().createFile("C:/Programming/Zig/zig-lv2/log.a", .{}) catch {std.os.exit(1);};
-    debug_file.writer().writeAll(msg) catch {};
-    
-    const debug_info = std.debug.getSelfDebugInfo() catch |err| {
-        debug_file.writer().print("Unable to dump stack trace: Unable to open debug info: {s}\n", .{@errorName(err)}) catch std.process.exit(1);
-        std.process.exit(1);
-    };
-    std.debug.writeCurrentStackTrace(debug_file.writer(), std.debug.getSelfDebugInfo() catch std.os.exit(1), std.debug.detectTTYConfig(), @returnAddress()) catch |err| {
-        debug_file.writer().print("Unable to dump stack trace: {s}\n", .{@errorName(err)}) catch std.process.exit(1);
-        std.process.exit(1);
-    };
-    
+pub const panic = std.debug.FullPanic(myPanic);
+
+fn myPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
+    _ = first_trace_addr;
+    std.debug.print("Panic! {s}\n", .{msg});
     std.process.exit(1);
 }

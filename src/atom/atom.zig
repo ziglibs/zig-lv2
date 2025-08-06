@@ -41,7 +41,7 @@ pub const AtomObject = extern struct {
         return AtomObjectIterator.init(@ptrCast(self));
     }
 
-    pub fn query(self: *Self, queries: []AtomObjectQuery) void {
+    pub fn query(self: *Self, queries: [] const AtomObjectQuery) void {
         var it = self.iterator();
         while (it.next()) |prop| {
             for (queries) |q| {
@@ -164,5 +164,14 @@ pub const AtomFloat = AtomOf(f32, c.LV2_ATOM__Float);
 pub const AtomDouble = AtomOf(f64, c.LV2_ATOM__Double);
 pub const AtomBool = AtomOf(bool, c.LV2_ATOM__Bool);
 pub const AtomURID = AtomOf(u32, c.LV2_ATOM__URID);
-pub const AtomString = AtomOf([*:0]const u8, c.LV2_ATOM__String);
-pub const AtomPath = AtomOf([*:0]const u8, c.LV2_ATOM__Path);
+
+//pub const AtomString = AtomOf([*:0]const u8, c.LV2_ATOM__String);
+//pub const AtomPath = AtomOf([*:0]const u8, c.LV2_ATOM__Path);
+
+pub fn AtomString(comptime N: usize) type {
+    return AtomOf([N:0]u8, c.LV2_ATOM__String);
+}
+
+pub fn AtomPath(comptime N: usize) type {
+    return AtomOf([N:0]u8, c.LV2_ATOM__Path);
+}

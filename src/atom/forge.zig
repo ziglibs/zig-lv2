@@ -5,11 +5,11 @@ const urid = @import("../urid.zig");
 
 pub const AtomForgeSinkHandle = ?*anyopaque;
 pub const AtomForgeRef = isize;
-pub const AtomForgeSink = ?fn (sink_handle: AtomForgeSinkHandle, buf: ?*const anyopaque, size: u32) callconv(.C) AtomForgeRef;
-pub const AtomForgeDerefFunc = ?fn (sink_handle: AtomForgeSinkHandle, ref: AtomForgeRef) callconv(.C) [*c]atom.Atom;
+pub const AtomForgeSink = ?*fn (sink_handle: AtomForgeSinkHandle, buf: ?*const anyopaque, size: u32) callconv(.C) AtomForgeRef;
+pub const AtomForgeDerefFunc = ?*fn (sink_handle: AtomForgeSinkHandle, ref: AtomForgeRef) callconv(.C) [*c]atom.Atom;
 
 pub const AtomForgeFrame = extern struct {
-    parent: [*c]AtomForgeFrame,
+    parent: ?*AtomForgeFrame,
     ref: AtomForgeRef
 };
 
@@ -25,7 +25,7 @@ pub const AtomForge = extern struct {
     deref_func: AtomForgeDerefFunc,
     /// The handle to the output sink.
     sink_handle: AtomForgeSinkHandle,
-    stack: [*c]AtomForgeFrame,
+    stack: ?*AtomForgeFrame,
 
     /// Deprecated
     Blank: urid.URID,
@@ -70,11 +70,11 @@ pub const AtomForge = extern struct {
         self.URID = map.map(c.LV2_ATOM__URID);
         self.Vector = map.map(c.LV2_ATOM__Vector);
     }
-    
+
     /// Access the Atom pointed to by a reference.
     pub fn deref(self: *Self, ref: AtomForgeRef) *atom.Atom {
         if (ref < 0) @panic("huh");
-        return if (self.buf != null) @ptrFromInt(std.math.absCast(ref)) else self.deref_func.?(self.sink_handle, ref);
+        return if (self.buf != null) @ptrFromInt(@abs(ref)) else self.deref_func.?(self.sink_handle, ref);
     }
 
     /// Push a stack frame. Automatically handled by container functions.
@@ -99,10 +99,12 @@ pub const AtomForge = extern struct {
 
     /// Return true if the top of the stack is the given kind.
     pub fn topIs(self: *Self, kind: urid.URID) bool {
-        return 
-            self.stack != null and
-            self.stack.ref != 0 and
-            self.deref(self.stack.ref).kind == kind;
+        if (self.stack) |st| {
+            if ( st.ref != 0 ) {
+                return self.deref(st.ref).kind == kind;
+            }
+        }
+        return false;
     }
 
     /// Return true if `kind` is an atom:Object
@@ -155,10 +157,19 @@ pub const AtomForge = extern struct {
             // @memcpy(@ptrCast([*]u8, @ptrCast(?*anyopaque, mem)), @ptrCast([*]const u8, data.?), @bitCast(c_ulonglong, @as(c_ulonglong, size)));
         }
 
-        if (self.stack != null)  {
-            self.deref(self.stack.*.parent.*.ref).size += size;
+        //if (self.stack != null)  {
+            //self.deref(self.stack.*.parent.*.ref).size += size;
+        //}
+        //for (LV2_Atom_Forge_Frame* f = forge->stack; f; f = f->parent) {
+        //  lv2_atom_forge_deref(forge, f->ref)->size += size;
+        //}
+
+        var f = self.stack;
+        while (f) |ff| {
+            self.deref(ff.ref).size += size;
+            f = ff.parent;
         }
-        
+
         return out;
     }
 
@@ -170,6 +181,9 @@ pub const AtomForge = extern struct {
     }
 
     /// `raw` but with padding.
+    /// port of lv2_atom_forge_write()
+    /// static inline LV2_Atom_Forge_Ref
+    ///     lv2_atom_forge_write(LV2_Atom_Forge* forge, const void* data, uint32_t size)
     pub fn write(self: *Self, data: ?*const anyopaque, size: u32) AtomForgeRef {
         const out = self.raw(data, size);
         if (out != 0) {
@@ -200,14 +214,14 @@ pub const AtomForge = extern struct {
 
     pub fn writeAtomPrimitive(self: *Self, at: *atom.Atom) AtomForgeRef {
         const aa : [*]u8 = @ptrCast(@alignCast(at));
-        const ee : u32 = @truncate(@sizeOf(at));
+        const ee : u32 = @truncate(@sizeOf(atom.Atom));
         return if (self.topIs(self.Vector)) self.raw( aa + @sizeOf(atom.Atom), at.size) else self.write(@ptrCast(at), ee + at.size);
     }
 
-    fn writeAtomOfType(self: *Self, comptime T: type, value: T, kind: urid.URID) AtomForgeRef {
-        var at = atom.AtomInt{
+    fn writeAtomOfType(self: *Self, comptime T: type, comptime atomType: type, value: T, kind: urid.URID) AtomForgeRef {
+        var at = atomType{
             .atom = .{
-                .size = @sizeOf(value),
+                .size = @sizeOf(T),
                 .kind = kind
             },
             .body = value
@@ -216,27 +230,27 @@ pub const AtomForge = extern struct {
     }
 
     pub fn writeAtomInt(self: *Self, value: i32) AtomForgeRef {
-        return self.writeAtomOfType(i32, value, self.Int);
+        return self.writeAtomOfType(i32, atom.AtomInt, value, self.Int);
     }
 
     pub fn writeAtomLong(self: *Self, value: i64) AtomForgeRef {
-        return self.writeAtomOfType(i64, value, self.Long);
+        return self.writeAtomOfType(i64, atom.AtomLong, value, self.Long);
     }
 
     pub fn writeAtomFloat(self: *Self, value: f32) AtomForgeRef {
-        return self.writeAtomOfType(f32, value, self.Float);
+        return self.writeAtomOfType(f32, atom.AtomFloat, value, self.Float);
     }
 
     pub fn writeAtomDouble(self: *Self, value: f64) AtomForgeRef {
-        return self.writeAtomOfType(f64, value, self.Double);
+        return self.writeAtomOfType(f64, atom.AtomDouble, value, self.Double);
     }
 
     pub fn writeAtomBool(self: *Self, value: bool) AtomForgeRef {
-        return self.writeAtomOfType(bool, value, self.Bool);
+        return self.writeAtomOfType(bool, atom.AtomBool, value, self.Bool);
     }
 
     pub fn writeAtomURID(self: *Self, value: urid.URID) AtomForgeRef {
-        return self.writeAtomOfType(urid.URID, value, self.URID);
+        return self.writeAtomOfType(urid.URID, atom.AtomURID, value, self.URID);
     }
 
     pub fn writeSequenceHead(self: *Self, frame: *AtomForgeFrame, unit: u32) AtomForgeRef {
@@ -255,6 +269,48 @@ pub const AtomForge = extern struct {
         const ee : u32 = @truncate(@sizeOf(atom.AtomSequence));
         return self.push(frame, self.write(@ptrCast(&seq), @bitCast(ee)));
         // return self.push(frame, self.write(@ptrCast(?*const anyopaque, &seq), @sizeOf(atom.AtomSequence)));
+    }
+
+    // port of:
+    // static inline LV2_Atom_Forge_Ref
+    // lv2_atom_forge_frame_time(LV2_Atom_Forge* forge, int64_t frames)
+    pub fn writeFrameTime(self: *Self, frames: i64) AtomForgeRef {
+        return self.write(&frames, @sizeOf(i64));
+    }
+
+
+    // port of:
+    // static inline LV2_Atom_Forge_Ref
+    // lv2_atom_forge_object(LV2_Atom_Forge*       forge,
+    //                       LV2_Atom_Forge_Frame* frame,
+    //                       LV2_URID              id,
+    //                       LV2_URID              otype)
+    pub fn writeObject(self: *Self,  frame: *AtomForgeFrame, id: urid.URID, otype: urid.URID) AtomForgeRef {
+        const aa : u32 = @truncate(@sizeOf(atom.AtomObject));
+        var oo = atom.AtomObject{
+            .atom = .{
+                .size = @bitCast(aa),
+                .kind = self.Object
+            },
+            .body = .{
+                .id = id,
+                .kind = otype
+            }
+        };
+        const ee : u32 = @truncate(@sizeOf(atom.AtomObject));
+        return self.push(frame, self.write(@ptrCast(&oo), @bitCast(ee)));
+    }
+
+    // port of:
+    // static inline LV2_Atom_Forge_Ref
+    // lv2_atom_forge_key(LV2_Atom_Forge* forge, LV2_URID key)
+    pub fn writeKey(self: *Self, key : urid.URID) AtomForgeRef {
+        var oo = atom.AtomPropertyBody{
+                .key = key,
+                .context = 0,
+                .value = atom.Atom{ .size = 0, .kind = 0,}
+        };
+        return self.write(&oo, 2*@sizeOf(u32));
     }
 };
 

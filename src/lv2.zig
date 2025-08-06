@@ -72,7 +72,6 @@ pub const Plugin = struct {
                             if (@hasDecl(field.type, "connectPort")) @field(@field(hnd, field.name), "connectPort")(data);
                         } else if (data != null) {
                             @field(hnd, field.name) = @ptrCast(@alignCast(data));
-                            std.debug.print("._. {d} {*} {*}\n", .{i, data, @field(hnd, field.name)});
                         } // NOTE: if the pointer is null nothing happens
                     }
                 }

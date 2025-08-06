@@ -28,7 +28,7 @@ pub const URIDUnmap = extern struct {
     const Self = @This();
 
     handle: UnmapHandle,
-    unmap_: ?fn (UnmapHandle, URID) callconv(.C) [*c]const u8,
+    unmap_: ?*fn (UnmapHandle, URID) callconv(.C) [*c]const u8,
 
     pub fn fromData(data: *anyopaque) *Self {
         return @ptrCast(@alignCast(data));
