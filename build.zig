@@ -45,14 +45,14 @@ pub fn build(b: *std.Build) !void {
     const examples_step = b.step("examples", "Build examples");
 
     inline for (examples) |example| {
-        const source = b.path("examples/" ++ example ++ "/" ++ example ++ ".ttl");
+        const source = b.path("examples/" ++ example ++ "/src/" ++ example ++ ".ttl");
         const dest = example ++ ".lv2/manifest.ttl";
 
         examples_step.dependOn(&b.addInstallFileWithDir(source, .prefix, dest).step);
 
         const dll = b.addSharedLibrary(.{
             .name = example,
-            .root_source_file = b.path("examples/" ++ example ++ "/" ++ example ++ ".zig"),
+            .root_source_file = b.path("examples/" ++ example ++ "/src/" ++ example ++ ".zig"),
             .target = target,
             .optimize = optimize,
             .version = .{ .major = 0, .minor = 0, .patch = 2 },
