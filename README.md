@@ -21,7 +21,7 @@ Build the example plugins with:
 zig build examples
 ```
 
-Then add `zig-out/` LV2 plugins path in your host.
+Then add `zig-out/` to the LV2 plugins path in your host.
 
 There are also example `build.zig` files you can use to build your plugin out of this tree:
 
