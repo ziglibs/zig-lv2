@@ -1,7 +1,7 @@
 #ifndef ATOM_UTIL_H
 #define ATOM_UTIL_H
 
-#include "../lv2/lv2/atom/util.h"
+#include "../lv2/include/lv2/atom/util.h"
 
 LV2_Atom_Event*
 ext_lv2_atom_sequence_begin(const LV2_Atom_Sequence_Body* body);
