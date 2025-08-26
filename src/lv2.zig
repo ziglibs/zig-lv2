@@ -1,23 +1,21 @@
 const std = @import("std");
-pub const c = @import("c.zig");
+pub const c = @import("c.zig").headers;
 
-pub usingnamespace @import("urid.zig");
-
-pub usingnamespace @import("atom/atom.zig");
-pub usingnamespace @import("atom/forge.zig");
-
-pub usingnamespace @import("state.zig");
-pub usingnamespace @import("utils.zig");
+pub const urid = @import("urid.zig");
+pub const atom = @import("atom/atom.zig");
+pub const state = @import("state.zig");
+pub const utils = @import("utils.zig");
+pub const Features = utils.Features;
 
 pub const Descriptor = c.LV2_Descriptor;
 
 pub fn Handlers(comptime Handle_: type) type {
     return struct {
         run: ?fn (handle: *Handle_, samples: u32) void = null,
-        instantiate: ?fn (handle: *Handle_, descriptor: *const Descriptor, rate: f64, bundle_path: []const u8, features: Features) anyerror!void = null,
+        instantiate: ?fn (handle: *Handle_, descriptor: *const Descriptor, rate: f64, bundle_path: []const u8, features: utils.Features) anyerror!void = null,
         activate: ?fn (handle: *Handle_) void = null,
         deactivate: ?fn (handle: *Handle_) void = null,
-        extensionData: ?fn(uri: []const u8) ?*c_void = null
+        extensionData: ?fn(uri: []const u8) ?*anyopaque = null
     };
 }
 
@@ -32,70 +30,76 @@ pub const Plugin = struct {
             const Handle__ = self.Handle;
 
             fn toHandle(instance: c.LV2_Handle) *Handle__ {
-                return @ptrCast(*Handle__, @alignCast(@alignOf(*Handle__), instance));
+                return @ptrCast(@alignCast(instance));
             }
 
-            pub fn instantiate(descriptor: [*c]const Descriptor, rate: f64, bundle_path: [*c]const u8, features: [*c]const [*c]const c.LV2_Feature) callconv(.C) c.LV2_Handle {
-                var handle = std.heap.c_allocator.create(Handle__) catch {
+            pub fn instantiate(descriptor: [*c]const Descriptor, rate: f64, bundle_path: [*c]const u8, features: [*c]const [*c]const c.LV2_Feature) callconv(.c) c.LV2_Handle {
+
+                const handle = std.heap.c_allocator.create(Handle__) catch {
                     std.debug.print("Yeah you're kinda screwed!", .{});
-                    std.os.exit(1);
-                };
-                
-                if (handlers.instantiate) |act| act(handle, @ptrCast(*const Descriptor, descriptor), rate, std.mem.span(bundle_path), Features.init(@ptrCast(*const []c.LV2_Feature, features).*)) catch {
-                    std.heap.c_allocator.destroy(handle);
-                    std.os.exit(1);
+                    @trap();
                 };
 
-                return @ptrCast(c.LV2_Handle, handle);
+                if (handlers.instantiate) |act| {
+                    const feats = utils.Features.init(features);
+                    act(handle, @ptrCast(descriptor), rate, std.mem.span(bundle_path), feats) catch {
+                    std.heap.c_allocator.destroy(handle);
+                    @trap();
+                    };
+                }
+
+                return @ptrCast(handle);
             }
 
-            pub fn cleanup(instance: c.LV2_Handle) callconv(.C) void {
+            pub fn cleanup(instance: c.LV2_Handle) callconv(.c) void {
                 std.heap.c_allocator.destroy(toHandle(instance));
             }
 
-            pub fn connect_port(instance: c.LV2_Handle, port: u32, data: ?*c_void) callconv(.C) void {
+            pub fn connect_port(instance: c.LV2_Handle, port: u32, data: ?*anyopaque) callconv(.c) void {
                 var hnd = toHandle(instance);
 
-                inline for (std.meta.fields(@TypeOf(hnd.*))) |field, i| {
+                inline for (std.meta.fields(@TypeOf(hnd.*)), 0..) |field, i| {
                     if (i == port) {
-                        if (@typeInfo(field.field_type) != .Pointer) {
-                            if (@hasDecl(field.field_type, "connectPort")) @field(@field(hnd, field.name), "connectPort")(data);
-                        } else @field(hnd, field.name) = @ptrCast(field.field_type, @alignCast(@alignOf(field.field_type), data));
+                        if (@typeInfo(field.type) != .pointer) {
+                            if (@hasDecl(field.type, "connectPort")) @field(@field(hnd, field.name), "connectPort")(data);
+                        } else if (data != null) {
+                            @field(hnd, field.name) = @ptrCast(@alignCast(data));
+                        } // NOTE: if the pointer is null nothing happens
                     }
                 }
             }
 
-            pub fn activate(instance: c.LV2_Handle) callconv(.C) void {
+            pub fn activate(instance: c.LV2_Handle) callconv(.c) void {
                 if (handlers.activate) |act| act(toHandle(instance));
             }
 
-            pub fn deactivate(instance: c.LV2_Handle) callconv(.C) void {
+            pub fn deactivate(instance: c.LV2_Handle) callconv(.c) void {
                 if (handlers.deactivate) |deact| deact(toHandle(instance));
             }
 
-            pub fn extension_data(uri: [*c]const u8) callconv(.C) ?*c_void {
+            pub fn extension_data(uri: [*c]const u8) callconv(.c) ?*anyopaque {
                 if (handlers.extensionData) |rn| return rn(std.mem.span(uri));
                 return null;
             }
 
-            pub fn run(instance: c.LV2_Handle, n_samples: u32) callconv(.C) void {
+            pub fn run(instance: c.LV2_Handle, n_samples: u32) callconv(.c) void {
                 if (handlers.run) |rn| rn(toHandle(instance), n_samples);
             }
 
             pub const __globalDescriptor = Descriptor{ .URI = URI_.ptr, .instantiate = instantiate, .connect_port = connect_port, .activate = activate, .run = run, .deactivate = deactivate, .cleanup = cleanup, .extension_data = extension_data };
 
-            pub fn lv2_descriptor(index: u32) callconv(.C) [*c]const Descriptor {
+            pub fn lv2_descriptor(index: u32) callconv(.c) [*c]const Descriptor {
                 return if (index == 0) &__globalDescriptor else null;
             }
         };
 
-        @export(lv.instantiate, .{ .name = "instantiate", .linkage = .Strong });
-        @export(lv.connect_port, .{ .name = "connect_port", .linkage = .Strong });
-        @export(lv.activate, .{ .name = "activate", .linkage = .Strong });
-        @export(lv.run, .{ .name = "run", .linkage = .Strong });
-        @export(lv.deactivate, .{ .name = "deactivate", .linkage = .Strong });
-        @export(lv.cleanup, .{ .name = "cleanup", .linkage = .Strong });
-        @export(lv.extension_data, .{ .name = "extension_data", .linkage = .Strong });
-        @export(lv.lv2_descriptor, .{ .name = "lv2_descriptor", .linkage = .Strong });
+        @export(&lv.instantiate, .{ .name = "instantiate", .linkage = .strong });
+        @export(&lv.connect_port, .{ .name = "connect_port", .linkage = .strong });
+        @export(&lv.activate, .{ .name = "activate", .linkage = .strong });
+        @export(&lv.run, .{ .name = "run", .linkage = .strong });
+        @export(&lv.deactivate, .{ .name = "deactivate", .linkage = .strong });
+        @export(&lv.cleanup, .{ .name = "cleanup", .linkage = .strong });
+        @export(&lv.extension_data, .{ .name = "extension_data", .linkage = .strong });
+        @export(&lv.lv2_descriptor, .{ .name = "lv2_descriptor", .linkage = .strong });
     }
 };

@@ -12,7 +12,7 @@ pub const FifthsURIs = struct {
     patch_property: u32,
     patch_value: u32,
 
-    pub fn map(self: *@This(), map_: *lv2.URIDMap) void {
+    pub fn map(self: *@This(), map_: *lv2.urid.URIDMap) void {
         self.atom_path = map_.map(lv2.c.LV2_ATOM__Path);
         self.atom_resource = map_.map(lv2.c.LV2_ATOM__Resource);
         self.atom_sequence = map_.map(lv2.c.LV2_ATOM__Sequence);
@@ -28,10 +28,10 @@ pub const FifthsURIs = struct {
 pub const Fifths = lv2.Plugin{
     .uri = "http://augustera.me/fifths",
     .Handle = struct {
-        in: *lv2.AtomSequence,
-        out: *lv2.AtomSequence,
+        in: *lv2.atom.AtomSequence,
+        out: *lv2.atom.AtomSequence,
 
-        map: *lv2.URIDMap,
+        map: *lv2.urid.URIDMap,
         uris: FifthsURIs
     },
 };
@@ -50,7 +50,10 @@ fn instantiate (
     bundle_path: []const u8,
     features: lv2.Features
 ) anyerror!void {
-    handle.map = features.query(lv2.URIDMap).?;
+    _ = bundle_path;
+    _ = descriptor;
+    _ = rate;
+    handle.map = features.query(lv2.urid.URIDMap).?;
 
     handle.uris.map(handle.map);
 }
@@ -62,11 +65,12 @@ const MidiNoteData = extern struct {
 };
 
 const MidiNoteEvent = extern struct {
-    event: lv2.AtomEvent,
+    event: lv2.atom.AtomEvent,
     data: MidiNoteData
 };
 
 fn run(handle: *Fifths.Handle, samples: u32) void {
+    _ = samples;
     const out_size = handle.out.atom.size;
     handle.out.clear();
     handle.out.atom.kind = handle.in.atom.kind;
@@ -76,7 +80,7 @@ fn run(handle: *Fifths.Handle, samples: u32) void {
         if (event.body.kind == handle.uris.midi_event) {
             _ = handle.out.appendEvent(out_size, event) catch @panic("Error appending!");
 
-            var data = event.getDataAs(*MidiNoteData);
+            const data = event.getDataAs(*MidiNoteData);
             var fifth = std.mem.zeroes(MidiNoteEvent);
 
             fifth.event.time.frames = event.time.frames;

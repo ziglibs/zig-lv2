@@ -6,7 +6,7 @@
 
 <http://augustera.me/amp>
   a lv2:Plugin, lv2:AmplifierPlugin;
-  lv2:binary <amp.dll>;
+  lv2:binary <libamp.so>;
   
   doap:name "Amp";
   doap:license <http://usefulinc.com/doap/licenses/gpl>;
