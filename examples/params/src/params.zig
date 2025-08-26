@@ -14,7 +14,7 @@ pub const URIs = struct {
     patch_property: u32,
     patch_value: u32,
 
-    pub fn map(self: *@This(), map_: *lv2.URIDMap) void {
+    pub fn map(self: *@This(), map_: *lv2.urid.URIDMap) void {
         self.atom_path = map_.map(lv2.c.LV2_ATOM__Path);
         self.atom_resource = map_.map(lv2.c.LV2_ATOM__Resource);
         self.atom_sequence = map_.map(lv2.c.LV2_ATOM__Sequence);
@@ -29,17 +29,17 @@ pub const URIs = struct {
     }
 };
 
-pub const StateManager = lv2.StateManager(
+pub const StateManager = lv2.state.StateManager(
     struct {
-        aint:      lv2.AtomInt,
-        along:     lv2.AtomLong,
-        afloat:    lv2.AtomFloat,
-        adouble:   lv2.AtomDouble,
-        abool:     lv2.AtomBool,
-        astring:   lv2.AtomString(1024),
-        apath:     lv2.AtomPath(1024),
-        lfo:       lv2.AtomFloat,
-        spring:    lv2.AtomFloat
+        aint:      lv2.atom.AtomInt,
+        along:     lv2.atom.AtomLong,
+        afloat:    lv2.atom.AtomFloat,
+        adouble:   lv2.atom.AtomDouble,
+        abool:     lv2.atom.AtomBool,
+        astring:   lv2.atom.AtomString(1024),
+        apath:     lv2.atom.AtomPath(1024),
+        lfo:       lv2.atom.AtomFloat,
+        spring:    lv2.atom.AtomFloat
     },
     Params.Handle
 );
@@ -48,13 +48,13 @@ pub const Params = lv2.Plugin{
     .uri = "http://augustera.me/params",
     .Handle = struct {
         // Ports
-        in: *lv2.AtomSequence,
-        out: *lv2.AtomSequence,
+        in: *lv2.atom.AtomSequence,
+        out: *lv2.atom.AtomSequence,
 
         // Features
-        map: *lv2.URIDMap,
-        unmap: *lv2.URIDUnmap,
-        forge: lv2.AtomForge,
+        map: *lv2.urid.URIDMap,
+        unmap: *lv2.urid.URIDUnmap,
+        forge: lv2.atom.forge.AtomForge,
 
         // URIs
         uris: URIs,
@@ -87,8 +87,8 @@ fn instantiate (
     _ = rate;
     _ = bundle_path;
 
-    handle.map = features.query(lv2.URIDMap).?;
-    handle.unmap = features.query(lv2.URIDUnmap).?;
+    handle.map = features.query(lv2.urid.URIDMap).?;
+    handle.unmap = features.query(lv2.urid.URIDUnmap).?;
     handle.forge.init(handle.map);
 
     handle.uris.map(handle.map);
@@ -121,11 +121,11 @@ fn run(handle: *Params.Handle, samples: u32) void {
     while (iter.next()) |event| {
          var obj = event.toAtomObject();
          if (obj.body.kind == handle.uris.patch_set) {
-            var subject: ?*lv2.AtomURID = null;
-            var property: ?*lv2.AtomURID = null;
-             var value: ?*lv2.Atom = null;
+            var subject: ?*lv2.atom.AtomURID = null;
+            var property: ?*lv2.atom.AtomURID = null;
+             var value: ?*lv2.atom.Atom = null;
 
-             obj.query(&[_]lv2.AtomObjectQuery{
+             obj.query(&[_]lv2.atom.AtomObjectQuery{
                  .{ .key = handle.uris.patch_subject, .value = @ptrCast(&subject) },
                  .{ .key = handle.uris.patch_property, .value = @ptrCast(&property) },
                  .{ .key = handle.uris.patch_value, .value = &value }
@@ -140,7 +140,7 @@ fn run(handle: *Params.Handle, samples: u32) void {
     const out_size = handle.out.atom.size;
     handle.forge.setBuffer(handle.out.toBuffer(), out_size);
 
-    var out_frame : lv2.AtomForgeFrame = std.mem.zeroes(lv2.AtomForgeFrame);
+    var out_frame : lv2.atom.forge.AtomForgeFrame = std.mem.zeroes(lv2.atom.forge.AtomForgeFrame);
     _ = handle.forge.writeSequenceHead(&out_frame, 0);
 
     if ( handle.state_manager.state.spring.body > 0.0 ) {
@@ -154,7 +154,7 @@ fn run(handle: *Params.Handle, samples: u32) void {
         // spring value patch set event
 
         _ = handle.forge.writeFrameTime(0);
-        var spring_frame : lv2.AtomForgeFrame = std.mem.zeroes(lv2.AtomForgeFrame);
+        var spring_frame : lv2.atom.forge.AtomForgeFrame = std.mem.zeroes(lv2.atom.forge.AtomForgeFrame);
         _ = handle.forge.writeObject(&spring_frame, 0, handle.uris.patch_set);
         _ = handle.forge.writeKey(handle.uris.patch_property);
         _ = handle.forge.writeAtomURID(handle.state_manager.state_urid_map.spring);

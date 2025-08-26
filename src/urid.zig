@@ -1,4 +1,4 @@
-const c = @import("c.zig");
+const c = @import("c.zig").headers;
 
 pub const URID = u32;
 
@@ -9,7 +9,7 @@ pub const URIDMap = extern struct {
     const Self = @This();
 
     handle: MapHandle,
-    map_: ?*const fn (MapHandle, [*c]const u8) callconv(.C) URID,
+    map_: ?*const fn (MapHandle, [*c]const u8) callconv(.c) URID,
 
     pub fn fromData(data: *anyopaque) *Self {
         return @ptrCast(@alignCast(data));
@@ -28,7 +28,7 @@ pub const URIDUnmap = extern struct {
     const Self = @This();
 
     handle: UnmapHandle,
-    unmap_: ?*fn (UnmapHandle, URID) callconv(.C) [*c]const u8,
+    unmap_: ?*fn (UnmapHandle, URID) callconv(.c) [*c]const u8,
 
     pub fn fromData(data: *anyopaque) *Self {
         return @ptrCast(@alignCast(data));

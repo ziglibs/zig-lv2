@@ -1,10 +1,11 @@
-const c = @import("../c.zig");
+const c = @import("../c.zig").headers;
 const std = @import("std");
 const urid = @import("../urid.zig");
+pub const forge = @import("forge.zig");
 
 pub const Atom = extern struct {
     const Self = @This();
-    
+
     size: urid.URID,
     kind: urid.URID
 };

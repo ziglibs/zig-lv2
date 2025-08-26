@@ -1,4 +1,4 @@
-pub usingnamespace @cImport({
+pub const headers = @cImport({
     @cInclude("lv2/core/lv2.h");
     @cInclude("lv2/core/lv2_util.h");
     @cInclude("lv2/log/log.h");
@@ -6,7 +6,7 @@ pub usingnamespace @cImport({
     @cInclude("lv2/urid/urid.h");
 
     @cInclude("lv2/atom/atom.h");
-    //@cInclude("lv2/atom/util.h");
+
     @cInclude("atom_util.h");
     @cInclude("lv2/atom/forge.h");
 

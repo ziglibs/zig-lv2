@@ -12,7 +12,7 @@ pub const FifthsURIs = struct {
     patch_property: u32,
     patch_value: u32,
 
-    pub fn map(self: *@This(), map_: *lv2.URIDMap) void {
+    pub fn map(self: *@This(), map_: *lv2.urid.URIDMap) void {
         self.atom_path = map_.map(lv2.c.LV2_ATOM__Path);
         self.atom_resource = map_.map(lv2.c.LV2_ATOM__Resource);
         self.atom_sequence = map_.map(lv2.c.LV2_ATOM__Sequence);
@@ -28,10 +28,10 @@ pub const FifthsURIs = struct {
 pub const Fifths = lv2.Plugin{
     .uri = "http://augustera.me/fifths",
     .Handle = struct {
-        in: *lv2.AtomSequence,
-        out: *lv2.AtomSequence,
+        in: *lv2.atom.AtomSequence,
+        out: *lv2.atom.AtomSequence,
 
-        map: *lv2.URIDMap,
+        map: *lv2.urid.URIDMap,
         uris: FifthsURIs
     },
 };
@@ -53,7 +53,7 @@ fn instantiate (
     _ = bundle_path;
     _ = descriptor;
     _ = rate;
-    handle.map = features.query(lv2.URIDMap).?;
+    handle.map = features.query(lv2.urid.URIDMap).?;
 
     handle.uris.map(handle.map);
 }
@@ -65,7 +65,7 @@ const MidiNoteData = extern struct {
 };
 
 const MidiNoteEvent = extern struct {
-    event: lv2.AtomEvent,
+    event: lv2.atom.AtomEvent,
     data: MidiNoteData
 };
 

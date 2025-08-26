@@ -5,7 +5,7 @@ A toolkit for LV2 plugin authors written in Zig.
 **WARNING: Here be dragons; tons of LV2 features aren't implemented and this isn't ready for production at all.**
 
 ## Zig version
-Zig 0.14.0
+Zig 0.15.1
 
 ## Installing
 ```bash
@@ -23,7 +23,7 @@ zig build examples
 
 Then add `zig-out/` to the LV2 plugins path in your host.
 
-There are also example `build.zig` files you can use to build your plugin out of this tree:
+There are also an example `build.zig` file you can use to build your plugin out of this tree:
 
 ```bash
 cp -r zig-lv2/examples/amp zig-amp

@@ -1,12 +1,12 @@
-const c = @import("../c.zig");
+const c = @import("../c.zig").headers;
 const std = @import("std");
 const atom = @import("atom.zig");
 const urid = @import("../urid.zig");
 
 pub const AtomForgeSinkHandle = ?*anyopaque;
 pub const AtomForgeRef = isize;
-pub const AtomForgeSink = ?*fn (sink_handle: AtomForgeSinkHandle, buf: ?*const anyopaque, size: u32) callconv(.C) AtomForgeRef;
-pub const AtomForgeDerefFunc = ?*fn (sink_handle: AtomForgeSinkHandle, ref: AtomForgeRef) callconv(.C) [*c]atom.Atom;
+pub const AtomForgeSink = ?*fn (sink_handle: AtomForgeSinkHandle, buf: ?*const anyopaque, size: u32) callconv(.c) AtomForgeRef;
+pub const AtomForgeDerefFunc = ?*fn (sink_handle: AtomForgeSinkHandle, ref: AtomForgeRef) callconv(.c) [*c]atom.Atom;
 
 pub const AtomForgeFrame = extern struct {
     parent: ?*AtomForgeFrame,

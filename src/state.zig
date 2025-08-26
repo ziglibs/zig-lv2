@@ -44,7 +44,7 @@ pub fn StateManager(comptime State: type, comptime PluginHandle: type) type {
         state_urid_map: StateMap(State),
         state_type_map: StateMap(State),
 
-        pub fn map(self: *Self, comptime uri: []const u8, map_: *lv2.URIDMap) void {
+        pub fn map(self: *Self, comptime uri: []const u8, map_: *lv2.urid.URIDMap) void {
 
             inline for (std.meta.fields(State)) |field| {
                 @field(self.state_urid_map, field.name) = map_.map(uri ++ "#" ++ field.name);
@@ -70,7 +70,7 @@ pub fn StateManager(comptime State: type, comptime PluginHandle: type) type {
             } else return null;
         }
 
-        pub fn setParameter(self: *Self, field_urid: lv2.URID, value: *lv2.Atom) void {
+        pub fn setParameter(self: *Self, field_urid: lv2.urid.URID, value: *lv2.atom.Atom) void {
             inline for (std.meta.fields(StateMap(State))) |s| {
                 if (@field(self.state_urid_map, s.name) == field_urid) {
                     const to = *@TypeOf(@field(self.state, s.name));
@@ -85,7 +85,7 @@ pub fn StateManager(comptime State: type, comptime PluginHandle: type) type {
         // This is used in the usual way when called by the host to save plugin state,
         // but also internally for writing messages in the audio thread by passing a
         // "store" function which actually writes the description to the forge.
-        pub fn save (handle: lv2.c.LV2_Handle, store: lv2.c.LV2_State_Store_Function, state_handle: lv2.c.LV2_State_Handle, flags: u32, features: [*c]const [*c]const lv2.c.LV2_Feature) callconv(.C) lv2.c.LV2_State_Status {
+        pub fn save (handle: lv2.c.LV2_Handle, store: lv2.c.LV2_State_Store_Function, state_handle: lv2.c.LV2_State_Handle, flags: u32, features: [*c]const [*c]const lv2.c.LV2_Feature) callconv(.c) lv2.c.LV2_State_Status {
             if (store == null) return 0;
 
             const plug_ptr : *PluginHandle = @ptrCast(@alignCast(handle));
@@ -105,7 +105,7 @@ pub fn StateManager(comptime State: type, comptime PluginHandle: type) type {
                 status = store.?(
                     state_handle,
                     key,
-                    @ptrFromInt(@intFromPtr(&value) + @sizeOf(lv2.Atom)),
+                    @ptrFromInt(@intFromPtr(&value) + @sizeOf(lv2.atom.Atom)),
                     value.atom.size,
                     kind,
                     lv2.c.LV2_STATE_IS_POD | lv2.c.LV2_STATE_IS_PORTABLE
@@ -115,7 +115,7 @@ pub fn StateManager(comptime State: type, comptime PluginHandle: type) type {
             return status;
         }
 
-        pub fn restore (handle: lv2.c.LV2_Handle, retrieve: lv2.c.LV2_State_Retrieve_Function, state_handle: lv2.c.LV2_State_Handle, flags: u32, features: [*c]const [*c]const lv2.c.LV2_Feature) callconv(.C) lv2.c.LV2_State_Status {
+        pub fn restore (handle: lv2.c.LV2_Handle, retrieve: lv2.c.LV2_State_Retrieve_Function, state_handle: lv2.c.LV2_State_Handle, flags: u32, features: [*c]const [*c]const lv2.c.LV2_Feature) callconv(.c) lv2.c.LV2_State_Status {
             const plug_ptr : *PluginHandle = @ptrCast(@alignCast(handle));
             const state_parent_ptr : *Self = &(plug_ptr.*.state_manager);
 
@@ -138,7 +138,7 @@ pub fn StateManager(comptime State: type, comptime PluginHandle: type) type {
                     const to = @TypeOf(@field(state_parent_ptr.state, field.name).body);
                     const atm : *const to = @ptrCast(@alignCast(v));
                     @field(state_parent_ptr.state, field.name).body = atm.*;
-                    @field(state_parent_ptr.state, field.name).atom.size = std.math.cast(lv2.URID, vsize) orelse 0;
+                    @field(state_parent_ptr.state, field.name).atom.size = std.math.cast(lv2.urid.URID, vsize) orelse 0;
                     @field(state_parent_ptr.state, field.name).atom.kind = vtype;
                 }
                 else status = 4;
